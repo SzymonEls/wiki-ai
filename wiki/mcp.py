@@ -27,6 +27,7 @@ log = logging.getLogger(__name__)
 
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 TEXT_LIMIT = 40_000  # znaków na jeden odczyt
+FOLDER_LIMIT = 100_000  # znaków na część read_folder; claude.ai przyjmuje ok. 150 tys.
 IMAGE_BUDGET = 700_000  # bajtów obrazów na odpowiedź; base64 dokłada jedną trzecią
 MAX_PAGES = 5
 
@@ -37,7 +38,7 @@ i pliki dowolnego typu (PDF-y, skrypty, konfiguracje). Ścieżki piszesz od korz
 Czytanie: gdy pytanie może dotyczyć czegoś zapisanego (materiały, własne skrypty, serwer, wcześniejsze ustalenia), \
 najpierw sprawdź wiki: search albo list_folder. Strona README w folderze opisuje jego zasady i przychodzi razem \
 z list_folder - trzymaj się jej. search obejmuje treść stron i plików tekstowych, ale z PDF-ów tylko nazwę, opis \
-i tagi; PDF czytasz jako obrazy stron przez read.
+i tagi; PDF czytasz jako obrazy stron przez read, a cały folder naraz jako tekst przez read_folder.
 
 Pisanie: zanim utworzysz stronę, sprawdź, czy nie ma już właściwej, i ją uzupełnij. Zmieniaj fragmenty przez \
 edit_page. Zapisuj stan obecny i powody, nie przebieg rozmowy. Do stron odsyłaj przez [[nazwa strony]]. Gdy przejrzysz \
@@ -211,6 +212,60 @@ def read(store, access, path, pages="", offset=0):
         return text("\n".join(head)) + [{"type": "image", "data": base64.b64encode(data).decode(), "mimeType": mime}]
     head.append("Pliku tego typu nie da się pokazać; pobierz oryginał z linku.")
     return text("\n".join(head))
+
+
+def folder_texts(store, node_id, prefix=""):
+    """Kolejne (nagłówek, tekst) z całego folderu; README na początku."""
+    rows = sorted(store.children(node_id), key=lambda r: r["name"].lower() not in ("readme", "readme.md"))
+    for row in rows:
+        name = prefix + row["name"]
+        if row["kind"] == "folder":
+            yield from folder_texts(store, row["id"], name + "/")
+            continue
+        version = store.current(row["id"])
+        content = store.text_of(version)
+        if content is not None:
+            yield f"# {name}", content
+        elif version["mime"] == "application/pdf":
+            try:
+                pages = render.page_texts(store.blob_path(version["sha"]), store.dir / "cache")
+            except WikiError as error:
+                yield f"# {name}", f"({error})"
+                continue
+            for number, page in enumerate(pages, 1):
+                yield f"# {name}, strona {number} z {len(pages)}", page or "(brak tekstu, np. skan - otwórz przez read)"
+        else:
+            yield f"# {name}", "(plik bez tekstu - otwórz przez read)"
+
+
+@tool(
+    "read_folder",
+    "Wczytuje cały folder naraz: treść wszystkich stron, plików tekstowych i PDF-ów, razem z podfolderami. "
+    "Użyj, gdy potrzebna jest całość materiałów, a nie jeden plik. Duży folder przychodzi w częściach - wczytaj "
+    "wszystkie. Tekst z PDF-a gubi układ wzorów (ułamki, indeksy, macierze); dokładny zapis pokazuje read.",
+    schema(["path"], path=PATH, part={"type": "integer", "minimum": 1, "description": "Która część; domyślnie 1"}),
+)
+def read_folder(store, access, path, part=1):
+    node = node_at(store, access, path)
+    if node["kind"] != "folder":
+        raise WikiError(f"„{path}” nie jest folderem - użyj read.")
+    parts, used = [[]], 0
+    for head, body in folder_texts(store, node["id"]):
+        for start in range(0, max(len(body), 1), FOLDER_LIMIT):
+            piece = f"{head}\n{body[start:start + FOLDER_LIMIT]}"
+            if parts[-1] and used + len(piece) > FOLDER_LIMIT:
+                parts.append([])
+                used = 0
+            parts[-1].append(piece)
+            used += len(piece)
+    if not parts[0]:
+        return text(f"{store.path(node['id'])}: pusty folder.")
+    if not 1 <= part <= len(parts):
+        raise WikiError(f"Ten folder ma części od 1 do {len(parts)}.")
+    head = f"Folder {store.path(node['id'])}, część {part} z {len(parts)}."
+    if part < len(parts):
+        head += f" Wczytaj też kolejną: part={part + 1}."
+    return text("\n\n".join([head, *parts[part - 1]]))
 
 
 def split_target(path):

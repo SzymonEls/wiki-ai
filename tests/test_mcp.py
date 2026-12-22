@@ -2,6 +2,7 @@ import base64
 import re
 
 from test_api import pdf
+from wiki.store import Access
 
 
 def body(result):
@@ -89,7 +90,7 @@ def test_read_only(claude, store):
     store.create_page(None, "A", "x")
     call = claude("Czytelnik", None, False)
     names = {t["name"] for t in call.rpc("tools/list")["result"]["tools"]}
-    assert names == {"list_folder", "search", "recent_changes", "read"}
+    assert names == {"list_folder", "search", "recent_changes", "read", "read_folder"}
     assert call("trash", path="A")[0]
     assert call("write_page", path="B", text="x")[0]
 
@@ -97,3 +98,56 @@ def test_read_only(claude, store):
 def test_bad_arguments_are_explained(claude):
     call = claude()
     assert call("read")[0] and call("read", path=5)[0] and call("read", path="A", x=1)[0]
+
+
+def text_pdf(*lines):
+    """Najprostszy PDF z tekstem: jedna strona na wiersz."""
+    objects = ["<< /Type /Catalog /Pages 2 0 R >>",
+               f"<< /Type /Pages /Count {len(lines)} /Kids [{' '.join(f'{4 + 2 * i} 0 R' for i in range(len(lines)))}] >>",
+               "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    for i, line in enumerate(lines):
+        stream = f"BT /F1 12 Tf 20 100 Td ({line}) Tj ET"
+        objects.append(f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents {5 + 2 * i} 0 R "
+                       "/Resources << /Font << /F1 3 0 R >> >> >>")
+        objects.append(f"<< /Length {len(stream)} >>\nstream\n{stream}\nendstream")
+    out, offsets = "%PDF-1.4\n", []
+    for number, body in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += f"{number} 0 obj\n{body}\nendobj\n"
+    table = "".join(f"{o:010} 00000 n \n" for o in offsets)
+    return (out + f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n{table}trailer << /Size {len(objects) + 1} "
+            f"/Root 1 0 R >>\nstartxref\n{len(out)}\n%%EOF").encode()
+
+
+def test_read_folder_gives_everything(store, claude):
+    folder = store.ensure_folder("Algebra", Access())
+    store.save_file(folder, "W10.pdf", text_pdf("dziesiaty"), Access())
+    store.save_file(folder, "W09.pdf", text_pdf("pierwsza", "druga"), Access())
+    store.save_file(folder, "foto.bin", b"\x00\xff\xfe\x00", Access())
+    store.create_page(folder, "README", "zasady", Access())
+    store.save_file(store.ensure_folder("Inne", Access()), "W01.pdf", text_pdf("obcy"), Access())
+    _, content = claude()("read_folder", path="Algebra")
+    body = content[0]["text"]
+    order = [body.index(s) for s in ("zasady", "W09.pdf, strona 1 z 2\npierwsza", "strona 2 z 2\ndruga", "dziesiaty")]
+    assert order == sorted(order) and "część 1 z 1" in body and "obcy" not in body and "foto.bin" in body
+
+
+def test_read_folder_parts_and_scope(store, claude, monkeypatch):
+    monkeypatch.setattr("wiki.mcp.FOLDER_LIMIT", 60)
+    folder = store.ensure_folder("Algebra", Access())
+    for i in range(4):
+        store.create_page(folder, f"s{i}", f"tekst{i} " * 5, Access())
+    call = claude(scope_id=folder)
+    first = call("read_folder", path="Algebra")[1][0]["text"]
+    total = int(first.split(" z ")[1].split(".")[0])
+    assert total > 1 and "part=2" in first
+    whole = "".join(call("read_folder", path="Algebra", part=n)[1][0]["text"] for n in range(1, total + 1))
+    assert all(whole.count(f"tekst{i}") == 5 for i in range(4))
+    assert call("read_folder", path="Algebra", part=total + 1)[0]
+    store.ensure_folder("Tajne", Access())
+    assert call("read_folder", path="Tajne")[0]
+
+
+def test_pdf_text_restores_tex_letters():
+    from wiki.render import _tidy
+    assert _tidy("1 ≤ \uebe9 ≤ m\r\n⎡\r\n⎢\r\n⎣\r\n\uebe111\r\n⎤\r\n⎥\r\n⎦\r\n\x02\uebf8\x03") == "1 ≤ i ≤ m\n[\na11\n]\n[x]"

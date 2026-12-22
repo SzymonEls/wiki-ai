@@ -93,8 +93,7 @@ może pisać. Po utworzeniu dostajesz adres dla claude.ai i gotowe polecenie dla
 
 - **Projekt na claude.ai:** dodaj własny konektor z tym adresem, a w instrukcji projektu napisz np.:
 
-  > Materiały są w wiki w folderze Studia/Algebra. Zanim rozwiążesz zadanie, przeczytaj z niej
-  > wykład, z którego pochodzi.
+  > Materiały są w wiki w folderze Algebra. Na początku rozmowy wczytaj go w całości przez read_folder.
 
 Strona `README` w folderze trafia do Claude razem z listą plików, więc tam opisuj lokalne zasady.
 

@@ -272,7 +272,7 @@ class Store:
         if version["size"] > MAX_INDEXED_TEXT:
             return None
         data = self.blob_path(version["sha"]).read_bytes()
-        if b"\0" in data:
+        if b"\0" in data or data.startswith(b"%PDF-"):
             return None
         try:
             return data.decode("utf-8")
