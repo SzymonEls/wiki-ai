@@ -1,0 +1,27 @@
+# Jedna instancja = katalog z tym plikiem.
+#
+# Dwa różne pliki .env:
+#   ./.env            czyta tylko Compose, do podstawienia ${...} poniżej (np. INSTANCE_NAME)
+#   ./instance/.env   czyta aplikacja (zamontowany do kontenera, opis w instance/.env.example)
+services:
+  web:
+    # Obraz buduje się prosto z GitHuba – na serwerze nie trzeba klonować repozytorium.
+    # W katalogu instancji wystarczą: ten plik i update.sh.
+    build:
+      context: https://github.com/SzymonEls/wiki-ai.git#main
+    # Stała nazwa, bo to także nazwa hosta, pod którą reverse proxy łączy się z kontenerem.
+    container_name: ${INSTANCE_NAME:-wiki}
+    restart: unless-stopped
+    # Root w kontenerze, żeby zapis do zamontowanego katalogu działał niezależnie od jego właściciela.
+    user: "0:0"
+    # Bez opublikowanego portu: reverse proxy jest w sieci reverse_proxy i łączy się
+    # z kontenerem po nazwie na porcie 8000.
+    volumes:
+      - ./instance:/app/instance              # baza SQLite, pliki (blobs/) i .env
+    networks:
+      - reverse_proxy
+
+networks:
+  reverse_proxy:
+    driver: bridge
+    external: true

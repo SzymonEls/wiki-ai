@@ -1,0 +1,13 @@
+.venv/
+**/__pycache__/
+.pytest_cache/
+.git/
+.gitignore
+.claude/
+.env
+.env.*
+instance/
+frontend/
+tests/
+tools/
+.DS_Store

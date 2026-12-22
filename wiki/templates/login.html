@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wiki – logowanie</title>
+<link rel="icon" href="/static/icon.svg">
+<link rel="stylesheet" href="/static/vendor/fonts.css">
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/js/theme.js"></script>
+</head>
+<body class="login">
+<form method="post" action="/login">
+  <h1>Wiki</h1>
+  {% if ready %}
+  <label for="password">Hasło</label>
+  <input id="password" name="password" type="password" autocomplete="current-password" autofocus required>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <button class="primary">Zaloguj się</button>
+  {% else %}
+  <p>Hasło nie jest jeszcze ustawione. Ustaw je na serwerze:</p>
+  <pre>python manage.py password</pre>
+  {% endif %}
+</form>
+</body>
+</html>

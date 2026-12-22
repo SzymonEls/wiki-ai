@@ -1,0 +1,16 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+node_modules/
+
+# Dane instancji (baza, pliki, ustawienia) – poza przykładowym plikiem ustawień
+instance/*
+!instance/.env.example
+
+# Ustawienia Compose dla konkretnego serwera
+.env
+
+.DS_Store
