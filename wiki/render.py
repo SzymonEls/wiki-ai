@@ -42,7 +42,7 @@ def page_texts(path, cache_dir):
         except pdfium.PdfiumError as error:
             raise WikiError("Nie da się otworzyć tego PDF-a.", 422) from error
         try:
-            raw = [page.get_textpage().get_text_range() for page in document]
+            raw = [_page_text(document, i) for i in range(len(document))]
         finally:
             document.close()
     pages = [_tidy(page) for page in raw]
@@ -51,6 +51,13 @@ def page_texts(path, cache_dir):
     temp.write_text(json.dumps(pages, ensure_ascii=False))
     temp.replace(cached)
     return pages
+
+
+def _page_text(document, index):
+    try:
+        return document[index].get_textpage().get_text_range()
+    except pdfium.PdfiumError:  # jedna uszkodzona strona nie przekreśla reszty
+        return ""
 
 
 def _tidy(page):

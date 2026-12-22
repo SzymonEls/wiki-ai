@@ -76,6 +76,11 @@ MAX_INDEXED_TEXT = 1_000_000
 LINK = re.compile(r"\[\[([^\[\]|#]+)(?:#[^\[\]|]*)?(?:\|[^\[\]]*)?\]\]")
 
 
+def long_pdf():
+    """Od ilu stron PDF jest za długi, by wczytywać go razem z folderem."""
+    return int(os.environ.get("WIKI_LONG_PDF") or 40)
+
+
 class WikiError(Exception):
     def __init__(self, message, status=400, **extra):
         super().__init__(message)
@@ -154,6 +159,13 @@ class Store:
     def init(self):
         self.db.execute("PRAGMA journal_mode = WAL")
         self.db.executescript(SCHEMA)
+        # Zmiana progu (albo wdrożenie tej funkcji) wymaga ponownego zaindeksowania PDF-ów.
+        rule = f"1:{long_pdf()}"
+        if self.setting("pdf_index") != rule:
+            with self.write():
+                for row in self.db.execute("SELECT id FROM nodes WHERE kind = 'file' AND lower(name) LIKE '%.pdf'").fetchall():
+                    self._index(row["id"])
+                self.setting("pdf_index", rule)
 
     def close(self):
         self.db.close()
@@ -525,9 +537,26 @@ class Store:
 
     # ---------- wyszukiwanie ----------
 
+    def pdf_pages(self, version):
+        """Tekst PDF-a strona po stronie; None, gdy to nie PDF albo nie da się go otworzyć."""
+        if version is None or version["mime"] != "application/pdf":
+            return None
+        from . import render
+
+        try:
+            return render.page_texts(self.blob_path(version["sha"]), self.dir / "cache")
+        except WikiError:
+            return None
+
+    def long_pdf_pages(self, version):
+        """Strony długiego PDF-a. Krótkie Claude wczytuje w całości, więc ich treści nie szukamy."""
+        pages = self.pdf_pages(version)
+        return pages if pages and len(pages) > long_pdf() else None
+
     def _index(self, node_id):
         node = self._row(node_id)
-        text = self.text_of(self.current(node_id)) or ""
+        version = self.current(node_id)
+        text = self.text_of(version) or "\n".join(self.long_pdf_pages(version) or [])
         # "AlgebraW05.pdf" ma się znaleźć także pod "algebra w05".
         spaced = re.sub(r"(?<=[a-ząćęłńóśźż])(?=[A-ZĄĆĘŁŃÓŚŹŻ])", " ", node["name"])
         self.db.execute("DELETE FROM search WHERE rowid = ?", (node_id,))
@@ -560,15 +589,36 @@ class Store:
                     continue
                 if folder_id is not None and folder_id not in chain:
                     continue
-                found.append({**self.brief(row), "path": self.path(row["id"]), "snippet": self._snippet(row["id"], words)})
+                found.append({**self.brief(row), "path": self.path(row["id"]), **self._excerpt(row["id"], words)})
                 if len(found) == limit:
                     break
             if found or len(words) == 1:
                 return found
         return found
 
-    def _snippet(self, node_id, words, width=220):
-        text = self.text_of(self.current(node_id)) or ""
+    def _excerpt(self, node_id, words):
+        """Fragment z trafieniem, a dla długiego PDF-a także numery najlepszych stron."""
+        version = self.current(node_id)
+        pages = self.long_pdf_pages(version)
+        if not pages:
+            return {"snippet": self._snippet(self.text_of(version) or "", words)}
+        starts = [re.compile(r"(?<![^\W_])" + re.escape(stem(w))) for w in words]
+        scores = []
+        for number, page in enumerate(pages, 1):
+            counts = [len(s.findall(fold(page))) for s in starts]
+            scores.append((sum(map(bool, counts)), sum(counts), number))
+        top = max(s[0] for s in scores)
+        if not top:
+            return {"snippet": ""}
+        # Tylko strony z największą liczbą różnych szukanych słów.
+        hits = sorted((s for s in scores if s[0] == top), key=lambda s: (-s[1], s[2]))
+        return {
+            "snippet": self._snippet(pages[hits[0][2] - 1], words),
+            "pages": sorted(s[2] for s in hits[:12]),
+            "pages_total": len(hits),
+        }
+
+    def _snippet(self, text, words, width=220):
         folded = fold(text)
         pattern = re.compile(r"(?<![^\W_])(?:" + "|".join(re.escape(stem(w)) for w in words) + ")")
         hits = [m.start() for m in pattern.finditer(folded)][:400]

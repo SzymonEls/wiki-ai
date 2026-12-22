@@ -20,7 +20,7 @@ from flask import Blueprint, current_app, jsonify, request
 
 from . import auth, get_store, render
 from .api import download_link
-from .store import WikiError, clean_tags, split_path
+from .store import WikiError, clean_tags, long_pdf, split_path
 
 bp = Blueprint("mcp", __name__)
 log = logging.getLogger(__name__)
@@ -28,6 +28,7 @@ log = logging.getLogger(__name__)
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 TEXT_LIMIT = 40_000  # znaków na jeden odczyt
 FOLDER_LIMIT = 100_000  # znaków na część read_folder; claude.ai przyjmuje ok. 150 tys.
+LONG_PREVIEW = 6_000  # znaków z początku długiego PDF-a, zwykle ze spisem treści
 IMAGE_BUDGET = 700_000  # bajtów obrazów na odpowiedź; base64 dokłada jedną trzecią
 MAX_PAGES = 5
 
@@ -37,8 +38,8 @@ i pliki dowolnego typu (PDF-y, skrypty, konfiguracje). Ścieżki piszesz od korz
 
 Czytanie: gdy pytanie może dotyczyć czegoś zapisanego (materiały, własne skrypty, serwer, wcześniejsze ustalenia), \
 najpierw sprawdź wiki: search albo list_folder. Strona README w folderze opisuje jego zasady i przychodzi razem \
-z list_folder - trzymaj się jej. search obejmuje treść stron i plików tekstowych, ale z PDF-ów tylko nazwę, opis \
-i tagi; PDF czytasz jako obrazy stron przez read, a cały folder naraz jako tekst przez read_folder.
+z list_folder - trzymaj się jej. search obejmuje treść stron i plików tekstowych, a z PDF-ów treść \
+tylko tych długich, z numerami stron, bo krótkie wczytuje read_folder; PDF czytasz jako obrazy stron przez read, a cały folder naraz jako tekst przez read_folder.
 
 Pisanie: zanim utworzysz stronę, sprawdź, czy nie ma już właściwej, i ją uzupełnij. Zmieniaj fragmenty przez \
 edit_page. Zapisuj stan obecny i powody, nie przebieg rozmowy. Do stron odsyłaj przez [[nazwa strony]]. Gdy przejrzysz \
@@ -130,7 +131,7 @@ def list_folder(store, access, path=""):
 
 @tool(
     "search",
-    "Szuka po nazwach, tagach, opisach oraz treści stron i plików tekstowych. Wielkość liter, polskie znaki "
+    "Szuka po nazwach, tagach, opisach oraz treści stron, plików tekstowych i długich PDF-ów (tu podaje też numery stron). Wielkość liter, polskie znaki "
     "i końcówki słów nie mają znaczenia. Podawaj słowa kluczowe, nie całe zdania.",
     schema(["query"], query=string("Słowa kluczowe"), folder=string("Szukaj tylko w tym folderze")),
 )
@@ -142,6 +143,9 @@ def search(store, access, query, folder=""):
     out = []
     for item in found:
         entry = line(store, store._row(item["id"]), item["path"])
+        if item.get("pages"):
+            more = f" i {item['pages_total'] - len(item['pages'])} dalszych" if item["pages_total"] > len(item["pages"]) else ""
+            entry += f"\n  strony: {', '.join(map(str, item['pages']))}{more}"
         out.append(entry + (f"\n  {item['snippet']}" if item["snippet"] else ""))
     return text("\n".join(out))
 
@@ -218,39 +222,49 @@ def folder_texts(store, node_id, prefix=""):
     """Kolejne (nagłówek, tekst) z całego folderu; README na początku."""
     rows = sorted(store.children(node_id), key=lambda r: r["name"].lower() not in ("readme", "readme.md"))
     for row in rows:
-        name = prefix + row["name"]
         if row["kind"] == "folder":
-            yield from folder_texts(store, row["id"], name + "/")
-            continue
-        version = store.current(row["id"])
-        content = store.text_of(version)
-        if content is not None:
-            yield f"# {name}", content
-        elif version["mime"] == "application/pdf":
-            try:
-                pages = render.page_texts(store.blob_path(version["sha"]), store.dir / "cache")
-            except WikiError as error:
-                yield f"# {name}", f"({error})"
-                continue
-            for number, page in enumerate(pages, 1):
-                yield f"# {name}, strona {number} z {len(pages)}", page or "(brak tekstu, np. skan - otwórz przez read)"
+            yield from folder_texts(store, row["id"], f"{prefix}{row['name']}/")
         else:
-            yield f"# {name}", "(plik bez tekstu - otwórz przez read)"
+            yield from item_texts(store, row, prefix + row["name"])
+
+
+def item_texts(store, row, name, whole=False):
+    version = store.current(row["id"])
+    content = store.text_of(version)
+    if content is not None:
+        yield f"# {name}", content
+        return
+    pages = store.pdf_pages(version)
+    if pages is None:
+        yield f"# {name}", "(plik bez tekstu - otwórz przez read)"
+    elif len(pages) > long_pdf() and not whole:
+        note = [f"Opis: {row['description']}"] if row["description"] else []
+        if any(pages):
+            note.append("Tematów szukaj w nim przez search (podaje numery stron), a strony otwieraj przez read.")
+            note.append("Początek pliku:\n" + "\n".join(pages[:8])[:LONG_PREVIEW] + "…")
+        else:
+            note.append("To skan bez tekstu: search nic w nim nie znajdzie, strony przeglądaj przez read.")
+        yield f"# {name} ({len(pages)} stron, NIE wczytano, bo jest długi)", "\n".join(note)
+    else:
+        for number, page in enumerate(pages, 1):
+            yield f"# {name}, strona {number} z {len(pages)}", page or "(brak tekstu, np. skan - otwórz przez read)"
 
 
 @tool(
     "read_folder",
     "Wczytuje cały folder naraz: treść wszystkich stron, plików tekstowych i PDF-ów, razem z podfolderami. "
     "Użyj, gdy potrzebna jest całość materiałów, a nie jeden plik. Duży folder przychodzi w częściach - wczytaj "
-    "wszystkie. Tekst z PDF-a gubi układ wzorów (ułamki, indeksy, macierze); dokładny zapis pokazuje read.",
+    "wszystkie. Z długiego PDF-a daje tylko początek; całość dostaniesz, podając ścieżkę tego pliku. Tekst z PDF-a gubi układ wzorów (ułamki, indeksy, macierze); dokładny zapis pokazuje read.",
     schema(["path"], path=PATH, part={"type": "integer", "minimum": 1, "description": "Która część; domyślnie 1"}),
 )
 def read_folder(store, access, path, part=1):
     node = node_at(store, access, path)
-    if node["kind"] != "folder":
-        raise WikiError(f"„{path}” nie jest folderem - użyj read.")
+    if node["kind"] == "folder":
+        texts = folder_texts(store, node["id"])
+    else:
+        texts = item_texts(store, node, node["name"], whole=True)
     parts, used = [[]], 0
-    for head, body in folder_texts(store, node["id"]):
+    for head, body in texts:
         for start in range(0, max(len(body), 1), FOLDER_LIMIT):
             piece = f"{head}\n{body[start:start + FOLDER_LIMIT]}"
             if parts[-1] and used + len(piece) > FOLDER_LIMIT:
@@ -262,7 +276,7 @@ def read_folder(store, access, path, part=1):
         return text(f"{store.path(node['id'])}: pusty folder.")
     if not 1 <= part <= len(parts):
         raise WikiError(f"Ten folder ma części od 1 do {len(parts)}.")
-    head = f"Folder {store.path(node['id'])}, część {part} z {len(parts)}."
+    head = f"{store.path(node['id'])}, część {part} z {len(parts)}."
     if part < len(parts):
         head += f" Wczytaj też kolejną: part={part + 1}."
     return text("\n\n".join([head, *parts[part - 1]]))

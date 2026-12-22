@@ -151,3 +151,40 @@ def test_read_folder_parts_and_scope(store, claude, monkeypatch):
 def test_pdf_text_restores_tex_letters():
     from wiki.render import _tidy
     assert _tidy("1 ≤ \uebe9 ≤ m\r\n⎡\r\n⎢\r\n⎣\r\n\uebe111\r\n⎤\r\n⎥\r\n⎦\r\n\x02\uebf8\x03") == "1 ≤ i ≤ m\n[\na11\n]\n[x]"
+
+
+def test_long_pdf_is_searched_not_loaded(store, claude):
+    folder = store.ensure_folder("Analiza", Access())
+    lines = ["spis tresci"] + ["zwykly tekst"] * 60
+    lines[46] = "calkowanie przez podstawienie"
+    lines[52] = "calkowania przez podstawienie i calkowanie"
+    lines[55] = "tylko calkowanie"
+    lines[59] = "koniec skryptu"
+    store.save_file(folder, "Skrypt.pdf", text_pdf(*lines), Access())
+    store.save_file(folder, "W01.pdf", text_pdf("krotki podstawienie wyklad"), Access())
+    call = claude()
+
+    whole = call("read_folder", path="Analiza")[1][0]["text"]
+    assert "krotki podstawienie wyklad" in whole and "spis tresci" in whole
+    assert "61 stron, NIE wczytano" in whole and "koniec skryptu" not in whole
+
+    found = call("search", query="całkowanie podstawienie")[1][0]["text"]
+    assert "strony: 47, 53\n" in found and "W01" not in found
+    assert "koniec skryptu" in call("read_folder", path="Analiza/Skrypt.pdf")[1][0]["text"]
+
+
+def test_existing_pdfs_are_indexed_after_limit_change(store, monkeypatch):
+    folder = store.ensure_folder("A", Access())
+    store.save_file(folder, "W.pdf", text_pdf("jeden", "wyznacznik"), Access())
+    assert store.search("wyznacznik") == []
+    monkeypatch.setenv("WIKI_LONG_PDF", "1")
+    store.init()
+    assert store.search("wyznacznik")[0]["pages"] == [2]
+    monkeypatch.delenv("WIKI_LONG_PDF")
+    store.init()
+    assert store.search("wyznacznik") == []
+
+
+def test_broken_pdf_can_be_saved(store, claude):
+    store.save_file(store.ensure_folder("A", Access()), "zly.pdf", b"%PDF-1.4 smieci", Access())
+    assert "zly.pdf" in claude()("read_folder", path="A")[1][0]["text"]

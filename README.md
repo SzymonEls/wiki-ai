@@ -116,6 +116,7 @@ Zmienne środowiska albo plik `instance/.env` (wzór: `instance/.env.example`).
 | `WIKI_PRODUCTION` | wyłączone | `1` za reverse proxy z HTTPS (obraz Dockera włącza to sam) |
 | `WIKI_TZ` | `Europe/Warsaw` | strefa czasowa dat pokazywanych Claude |
 | `WIKI_MAX_MB` | `100` | największy plik |
+| `WIKI_LONG_PDF` | `40` | dłuższy PDF (w stronach) nie wczytuje się z całym folderem, tylko jest przeszukiwany |
 | `PORT` | `5055` | port lokalny |
 
 ## Kod

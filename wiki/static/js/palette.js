@@ -37,6 +37,9 @@ export function openPalette() {
   const entry = (node, note) => ({ key: node.id, icon: iconOf(node), title: node.name, where: pathOf(node.parent_id), note: note || node.description, run: () => go(urlOf(node.id)) });
   const asCommands = (query) => commands().filter((c) => !query || fold(c.label).includes(query)).map((c) => ({ icon: c.icon, title: c.label, run: c.run }));
 
+  // Długi PDF: najpierw strony, na których jest trafienie.
+  const noteOf = (f) => (f.pages?.length ? `s. ${f.pages.join(", ")}${f.pages_total > f.pages.length ? "…" : ""} · ` : "") + f.snippet;
+
   function update() {
     const query = fold(input.value.trim()), mine = ++turn;
     at = 0;
@@ -52,9 +55,9 @@ export function openPalette() {
     timer = setTimeout(async () => {
       const found = await api("GET", "/api/search?q=" + encodeURIComponent(input.value)).catch(() => []);
       if (mine !== turn || !dialog.isConnected) return;
-      const have = new Map(found.filter((f) => nodes.has(f.id)).map((f) => [f.id, f.snippet]));
+      const have = new Map(found.filter((f) => nodes.has(f.id)).map((f) => [f.id, noteOf(f)]));
       const top = local.map((item) => ({ ...item, note: have.get(item.key) || item.note }));
-      const rest = found.filter((f) => nodes.has(f.id) && !local.some((l) => l.key === f.id)).map((f) => entry(nodes.get(f.id), f.snippet));
+      const rest = found.filter((f) => nodes.has(f.id) && !local.some((l) => l.key === f.id)).map((f) => entry(nodes.get(f.id), noteOf(f)));
       show([...top, ...rest, ...asCommands(query)]);
     }, 120);
   }
