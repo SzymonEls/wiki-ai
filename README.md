@@ -22,13 +22,13 @@ i `instance/`, które powstaje samo.
 
 ```bash
 docker network create reverse_proxy          # raz na serwer, jeśli jeszcze nie istnieje
-mkdir -p /srv/projects/wiki && cd /srv/projects/wiki
+mkdir -p /srv/projects/wiki-ai && cd /srv/projects/wiki-ai
 curl -fsSLO https://raw.githubusercontent.com/SzymonEls/wiki-ai/main/docker-compose.yml
 curl -fsSLO https://raw.githubusercontent.com/SzymonEls/wiki-ai/main/update.sh
 chmod +x update.sh
 ./update.sh
-docker logs wiki                             # przy pierwszym starcie: wylosowane hasło
-docker exec -it wiki python manage.py password   # własne hasło
+docker logs wiki-ai                           # przy pierwszym starcie: wylosowane hasło
+docker exec -it wiki-ai python manage.py password   # własne hasło
 ```
 
 Kontener nie wystawia portu. Nginx w sieci `reverse_proxy` łączy się z nim po nazwie:
@@ -42,12 +42,12 @@ server {
     proxy_set_header X-Forwarded-Proto $scheme;
 
     location / {
-        proxy_pass http://wiki:8000;
+        proxy_pass http://wiki-ai:8000;
     }
     # Adres konektora claude.ai zawiera sekret, więc nie powinien trafiać do logów.
     location /mcp/ {
         access_log off;
-        proxy_pass http://wiki:8000;
+        proxy_pass http://wiki-ai:8000;
     }
     # listen 443 ssl; … certyfikat (np. certbot)
 }
@@ -65,9 +65,9 @@ uruchamia go po każdym nowym commicie – wystarczy dopisać projekt do `config
 
 ```yaml
 projects:
-  wiki:
+  wiki-ai:
     repo: https://github.com/SzymonEls/wiki-ai.git#main
-    path: /srv/projects/wiki
+    path: /srv/projects/wiki-ai
 ```
 
 ### Kopia zapasowa
@@ -76,8 +76,8 @@ Całość danych jest w `./instance`. Spójną kopię działającej wiki robi `b
 drzewo jako zwykłe foldery:
 
 ```bash
-docker exec wiki python manage.py backup /app/instance/backup
-docker exec wiki python manage.py export /app/instance/export
+docker exec wiki-ai python manage.py backup /app/instance/backup
+docker exec wiki-ai python manage.py export /app/instance/export
 ```
 
 ## Podłączenie Claude

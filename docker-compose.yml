@@ -10,7 +10,7 @@ services:
     build:
       context: https://github.com/SzymonEls/wiki-ai.git#main
     # Stała nazwa, bo to także nazwa hosta, pod którą reverse proxy łączy się z kontenerem.
-    container_name: ${INSTANCE_NAME:-wiki}
+    container_name: ${INSTANCE_NAME:-wiki-ai}
     restart: unless-stopped
     # Root w kontenerze, żeby zapis do zamontowanego katalogu działał niezależnie od jego właściciela.
     user: "0:0"
