@@ -1,76 +1,77 @@
 ---
 name: aplikacje-webowe
-description: Opisuje, jak u użytkownika powstają i są wdrażane aplikacje webowe - Flask, SQLite, wygodny interfejs w JS, Docker budowany z GitHuba, update.sh i container-updater, nginx, konektor MCP dla Claude. Użyj go zawsze, gdy użytkownik chce stworzyć nową aplikację webową, stronę z panelem, narzędzie w przeglądarce lub małe API („przygotuj tutaj jakąś apkę”, „zrób coś we Flasku”), przygotować projekt pod wdrożenie, postawić go na serwerze, dodać do niego MCP albo zrobić coś „tak jak w wiki / productivity app / stacji diagnostycznej”, nawet jeśli nie poda technologii. W istniejącym projekcie o innej technologii trzymaj się jego zasad. Nie służy do motywów i wtyczek sklepów, rozszerzeń przeglądarki ani jednorazowych skryptów.
+description: Zasady wdrażania i MCP w aplikacjach webowych użytkownika - Docker budowany z GitHuba, wspólna lokalna sieć Dockera reverse_proxy, nginx, update.sh, container-updater i konektor MCP dla Claude. Użyj go zawsze, gdy użytkownik tworzy nową aplikację webową ORAZ przy każdej zmianie w istniejącej - nowa lub zmieniona funkcja, pole, ekran, usunięcie czegoś, zmiana bazy, ustawień lub zależności - bo zmiana zwykle wymaga też aktualizacji narzędzi MCP i musi się bezpiecznie wdrożyć. Użyj go też przy stawianiu na serwerze, konfiguracji nginx lub Compose i dodawaniu MCP, nawet jeśli użytkownik nie wspomina o MCP ani wdrożeniu. Nie służy do motywów i wtyczek sklepów, rozszerzeń przeglądarki ani jednorazowych skryptów.
 ---
 
-# Aplikacje webowe
+# Aplikacje webowe: wdrożenie i MCP
 
-Aplikacje użytkownika są małe, robione dla siebie lub jednego klienta i mają działać latami bez opieki. Dlatego wszystkie mają ten sam, prosty układ: jeden kontener, jeden plik bazy, mało zależności. Trzymaj się go, chyba że użytkownik chce inaczej.
+Skill mówi tylko, jak aplikacja trafia na serwer i jak korzysta z niej Claude. Technologie, wygląd i zakres wynikają z prośby i z samego projektu.
 
-Wzorem jest repozytorium `wiki-ai` (`~/Documents/GitHub/wiki-ai` lub `https://github.com/SzymonEls/wiki-ai`). Zanim napiszesz pliki wdrożeniowe, przeczytaj je tam i dostosuj, zamiast pisać od zera. Gdy wzór i ten opis się różnią, ważniejszy jest wzór.
+Wzorem jest repozytorium `wiki-ai` (`~/Documents/GitHub/wiki-ai` lub `https://github.com/SzymonEls/wiki-ai`). Pliki wdrożeniowe i `wiki/mcp.py` przeczytaj tam i dostosuj, zamiast pisać od zera.
 
-## Przebieg pracy
+- **Nowa aplikacja:** przygotuj wdrożenie, a MCP wtedy, gdy ma z niej korzystać Claude. Jeśli to nie wynika z prośby, zapytaj.
+- **Istniejąca aplikacja:** najpierw przeczytaj jej `CLAUDE.md`, checklisty, pliki wdrożeniowe i kod MCP. Jej zasady są ważniejsze od tego opisu. Różnic nie poprawiaj przy okazji, tylko o nich powiedz. Potem przejdź „Przy każdej zmianie”.
 
-1. **Plan.** Przy nowej aplikacji najpierw przedstaw krótki plan: co robi, model danych, ekrany, technologie, czego świadomie nie robi. Pytaj tylko o decyzje, które zmieniają plan. Poczekaj na zgodę.
-2. **Budowa.** Zbuduj całość działającą lokalnie, z testami.
-3. **Pokaz.** Uruchom aplikację, przejdź główne ścieżki w przeglądarce i pokaż zrzuty ekranu: komputer, telefon, jasny i ciemny motyw.
-4. **Wdrożenie.** Dopiero gdy użytkownik o to poprosi: pliki wdrożeniowe, repozytorium, instrukcja dla serwera.
+## Przy każdej zmianie
 
-Commituj, wypychaj i twórz repozytorium tylko na prośbę. Wypchnięcie na `main` wdraża aplikację na serwer, więc wcześniej uruchom testy. Przed upublicznieniem repozytorium sprawdź pliki i historię pod kątem sekretów i prywatnych danych.
+**MCP**, jeśli aplikacja je ma. Claude ma widzieć i móc zmienić przez MCP to samo, co użytkownik w aplikacji. Zaktualizuj MCP w tej samej zmianie co funkcję, bez osobnej prośby:
 
-## Zakres
+- Nowe pole: dodaj je do wyniku narzędzi, które pokazują ten obiekt, i do parametrów tych, które go tworzą lub zmieniają.
+- Nowa czynność: rozszerz pasujące narzędzie, a nowe dodaj tylko wtedy, gdy żadne nie pasuje.
+- Zmiana działania lub usunięcie: popraw albo usuń narzędzie, jego opis i instrukcje serwera MCP. Nieaktualny opis wprowadza Claude w błąd.
+- Użyj tej samej logiki i tych samych uprawnień, co interfejs, zamiast pisać je drugi raz. Danych prywatnych lub ukrytych przed Claude nie ujawniaj przez nowe pole.
+- Dodaj test narzędzia: poprawne użycie, błędne dane i brak uprawnień.
 
-- Rób to, o co prosi użytkownik, bez dokładania funkcji na zapas.
-- Model danych ma być uniwersalny. Nie wpisuj na sztywno pojęć z jednego przykładu: wiki ma foldery, a nie „przedmioty”.
-- Jeśli z aplikacji ma korzystać Claude, aplikacja przechowuje i podaje dane, a przetwarza je Claude. Nie dodawaj do niej własnych wywołań modeli.
+Funkcje czysto wizualne (np. motyw) nie potrzebują narzędzia. Logowania, haseł i zarządzania dostępami nie wystawiaj przez MCP. Jeśli pomijasz MCP, napisz dlaczego.
 
-## Technologie
+**Wdrożenie:**
 
-- **Backend:** Flask i Python 3.13, blueprinty, `create_app()`. Zależności przypięte dokładnie (`==`) w `requirements.txt`; każda dodatkowa musi się opłacać.
-- **Baza:** SQLite w `instance/`. Przy prostym modelu zwykłe `sqlite3` (WAL, `foreign_keys`), przy wielu powiązanych modelach i użytkownikach Flask-SQLAlchemy z migracjami. Zmiana schematu musi zadziałać na istniejącej bazie przy starcie.
-- **Frontend:** czysty JS w modułach i własny CSS, bez dużego frameworka. Wygoda jest ważna: akcje bez przeładowania strony, skróty klawiszowe, przeciąganie, autozapis, czytelne błędy. Ma działać na telefonie, w jasnym i ciemnym motywie. Biblioteki serwuj z aplikacji, nie z CDN.
-- **Język:** interfejs po polsku, prostym językiem. Komentarze, commity i README w języku projektu, w nowym po polsku.
-- **Czas:** `Europe/Warsaw`, niezależnie od strefy serwera.
-- **Testy:** `pytest`, na tymczasowej bazie, nigdy na prawdziwych danych.
+- Zmiana bazy musi się sama wykonać przy starcie kontenera na istniejących danych. Sprawdź ją na bazie w starym układzie, nie tylko na pustej.
+- Nowe ustawienie ma bezpieczną wartość domyślną i wpis w `instance/.env.example`, bo serwer ma stary `.env`.
+- Nowa zależność jest przypięta (`==`) w `requirements.txt`.
+- Nowe trwałe pliki leżą w wolumenie, inaczej znikną przy następnym wdrożeniu.
+- Zmiana w `docker-compose.yml` lub `update.sh` nie trafia na serwer sama, bo leżą tam ich kopie. Powiedz użytkownikowi, co ma podmienić.
 
-## Bezpieczeństwo
+Wypchnięcie na `main` wdraża aplikację. Rób to na prośbę i po przejściu testów. Zakończ informacją, co zmieniło się w MCP i czy trzeba coś zrobić na serwerze.
 
-- Hasła tylko jako skróty, limit prób logowania, ciasteczka `HttpOnly`, `SameSite=Lax`, a w produkcji `Secure`.
-- Ochrona przed CSRF przy każdej zmianie danych, nagłówek CSP, w produkcji `ProxyFix` dla jednego proxy.
-- Treść od użytkowników i z plików zawsze oczyszczona przed wyświetleniem.
-- Klucz sesji losowany przy pierwszym starcie i trwały. Pierwsze hasło też losowane i pokazane raz w logach kontenera, nigdy domyślne (wyjątek: publiczne demo).
-- Sekrety tylko w `instance/`, poza repozytorium i obrazem.
+## Jak działa wdrożenie
 
-## MCP, gdy z aplikacji ma korzystać Claude
+```
+push na main → container-updater → update.sh → obraz budowany z GitHuba → nowy kontener
+internet → nginx (HTTPS) → sieć reverse_proxy → kontener:8000
+```
 
-- Bezstanowe `POST /mcp` pisane wprost we Flasku: JSON-RPC z `initialize`, `ping`, `tools/list`, `tools/call`. Wzór: `wiki/mcp.py`.
-- Dwa wejścia: `Authorization: Bearer <token>` dla Claude Code i `POST /mcp/<sekret>` dla konektora claude.ai, który dzięki temu działa bez logowania. Dostępy tworzy się i unieważnia w aplikacji.
-- Adres z sekretem nie może trafiać do logów: gunicorn bez `--access-logfile`, w nginx osobny `location /mcp/` z `access_log off`.
-- Narzędzi ma być niewiele, z opisami, po których wiadomo, kiedy ich użyć. Długie wyniki dziel na części, bo claude.ai przyjmuje ok. 150 tys. znaków naraz.
-- Każda nowa funkcja aplikacji trafia też do MCP, razem z testem.
+Na serwerze nie ma sklonowanego repozytorium. W katalogu instancji leżą `docker-compose.yml`, `update.sh` i dane (`instance/`).
 
-## Wdrożenie
+### Lokalna sieć `reverse_proxy`
 
-Serwer nie ma sklonowanego repozytorium. W katalogu instancji leżą tylko `docker-compose.yml`, `update.sh` i dane, a obraz buduje się prosto z GitHuba. `container-updater` sprawdza `main` i po nowym commicie uruchamia `update.sh`.
+Nginx i wszystkie aplikacje są w jednej wspólnej, lokalnej sieci Dockera o nazwie `reverse_proxy`. Nginx łączy się z aplikacją po nazwie kontenera na porcie 8000, więc aplikacja nie jest dostępna z internetu z pominięciem nginx i HTTPS.
 
-Pliki w repozytorium:
+- Sieć istnieje poza projektami, dlatego w Compose jest `external: true`. Tworzy się ją raz na serwer: `docker network create reverse_proxy`.
+- Bez niej `docker compose up` kończy się błędem, a kontener spoza niej daje w nginx 502.
+- Nie dodawaj `ports:`. Wszystkie aplikacje mogą używać portu 8000, bo rozróżnia je nazwa kontenera.
+- `container_name` musi być stały i niepowtarzalny, bo jest adresem w tej sieci. Zmiana nazwy wymaga zmiany w nginx.
+- Kontener nginx też musi być w tej sieci. Adres `127.0.0.11` w jego konfiguracji to DNS Dockera, dzięki któremu znajduje kontener także po jego wymianie.
+- Bazę danych lub inną usługę pomocniczą trzymaj w osobnej, wewnętrznej sieci projektu. Do `reverse_proxy` należy tylko kontener webowy.
+
+### Pliki w repozytorium
 
 | Plik | Zasady |
 |---|---|
-| `Dockerfile` | `python:3.13-slim`, gunicorn na `0.0.0.0:8000`, `GUNICORN_*` z wartościami domyślnymi |
+| `Dockerfile` | gunicorn na `0.0.0.0:8000`, `GUNICORN_*` z wartościami domyślnymi |
 | `docker-compose.yml` | jak niżej |
-| `docker-entrypoint.sh` | tworzy lub migruje bazę, losuje sekrety, wczytuje `GUNICORN_*` z `instance/.env`, na końcu `exec "$@"`; bezpieczny przy każdym starcie |
-| `update.sh` | wykonywalny, `set -e`, najpierw budowanie, potem podmiana |
-| `instance/.env.example` | wszystkie ustawienia z opisem; aplikacja działa też bez pliku `.env` |
+| `docker-entrypoint.sh` | tworzy lub migruje bazę, losuje klucz sesji i pierwsze hasło (pokazane raz w logach), wczytuje `GUNICORN_*` z `instance/.env`, na końcu `exec "$@"`; bezpieczny przy każdym starcie |
+| `update.sh` | wykonywalny, jak niżej |
+| `instance/.env.example` | wszystkie ustawienia z opisem |
 | `.dockerignore`, `.gitignore` | pomijają `instance/`, `.env`, `.venv/` (w Git zostaje `.env.example`) |
-| `README.md` | uruchomienie lokalne, pierwsze wdrożenie, ustawienia, kopia zapasowa |
+| `README.md` | pierwsze wdrożenie, ustawienia, kopia zapasowa |
 
 ```yaml
 services:
   web:
     build:
       context: https://github.com/SzymonEls/NAZWA.git#main
-    container_name: ${INSTANCE_NAME:-NAZWA}   # to też host, z którym łączy się nginx
+    container_name: ${INSTANCE_NAME:-NAZWA}   # adres w sieci reverse_proxy
     restart: unless-stopped
     user: "0:0"
     volumes:
@@ -91,20 +92,20 @@ docker compose build --no-cache
 docker compose up -d --force-recreate
 ```
 
-- Nie używaj `docker compose down` przed budowaniem: strona znika na ten czas, a nieudane budowanie zostawia ją wyłączoną.
-- Nie publikuj portów, bo nginx jest w tej samej sieci `reverse_proxy`.
+- Najpierw budowanie, potem podmiana: nieudane budowanie zostawia działającą starą wersję. Dlatego bez `docker compose down`. `set -e` jest potrzebne, bo container-updater ocenia wdrożenie po kodzie wyjścia.
 - `./.env` czyta tylko Compose, `./instance/.env` czyta aplikacja. Zaznacz to w komentarzu, bo łatwo je pomylić.
-- Wszystkie trwałe dane muszą leżeć w wolumenie. Obraz jest wymieniany przy każdym wdrożeniu.
-- Budowanie z GitHuba bez dodatkowej konfiguracji działa tylko dla publicznego repozytorium. Przy prywatnym powiedz o tym, zanim użytkownik zacznie wdrażać.
+- Za nginx aplikacja potrzebuje `ProxyFix` dla jednego proxy i ciasteczek `Secure`.
+- Budowanie z GitHuba działa bez dodatkowej konfiguracji tylko dla publicznego repozytorium. Przed upublicznieniem sprawdź pliki i historię pod kątem sekretów.
 
 ### Pierwsze uruchomienie na serwerze
 
-Serwer obsługuje użytkownik. Podaj mu gotowe kroki z wypełnioną nazwą i zapytaj o domenę, jeśli jej nie znasz:
+Serwer obsługuje użytkownik. Podaj mu gotowe kroki z wypełnioną nazwą, a o domenę zapytaj, jeśli jej nie znasz:
 
-1. Katalog instancji z `docker-compose.yml` i wykonywalnym `update.sh`, potem `./update.sh`.
-2. Hasło z logów: `docker compose logs web`.
-3. Wpis w konfiguracji `container-updater`: `repo` z `#main` i `path` do katalogu, a potem jego restart, bo nie wczytuje jej ponownie sam.
-4. Konfiguracja nginx i jego przeładowanie:
+1. Sieć, jeśli jej jeszcze nie ma: `docker network create reverse_proxy`.
+2. Katalog instancji z `docker-compose.yml` i wykonywalnym `update.sh`, potem `./update.sh`.
+3. Hasło z logów: `docker compose logs web`.
+4. Konfiguracja nginx (niżej) i jego przeładowanie.
+5. Wpis w konfiguracji `container-updater` (`repo` z `#main`, `path` do katalogu instancji) i jego restart, bo sam jej ponownie nie wczytuje.
 
 ```nginx
 server {
@@ -114,8 +115,8 @@ server {
     ssl_certificate     /etc/nginx/ssl/live/DOMENA/fullchain.pem;
     ssl_certificate_key /etc/nginx/ssl/live/DOMENA/privkey.pem;
 
-    resolver 127.0.0.11 valid=10s;
-    set $upstream NAZWA:8000;          # nazwa kontenera TEJ aplikacji
+    resolver 127.0.0.11 valid=10s;     # DNS Dockera
+    set $upstream NAZWA:8000;          # container_name TEJ aplikacji
     client_max_body_size 100m;         # nie mniej niż limit w aplikacji
 
     proxy_set_header Host              $host;
@@ -135,10 +136,23 @@ server {
 }
 ```
 
-Gdy użytkownik wklei własną konfigurację, sprawdź przede wszystkim, czy `$upstream` nie wskazuje innej aplikacji, z której ją skopiowano.
+W konfiguracji wklejonej przez użytkownika sprawdź przede wszystkim, czy `$upstream` nie wskazuje innej aplikacji, z której ją skopiowano.
+
+## Jak zbudować MCP
+
+- Bezstanowe `POST /mcp` pisane wprost we Flasku: JSON-RPC z `initialize`, `ping`, `tools/list`, `tools/call`, na `GET` i `DELETE` odpowiedź 405.
+- Dwa wejścia: `Authorization: Bearer <token>` dla Claude Code i `POST /mcp/<sekret>` dla konektora claude.ai, który dzięki temu działa bez logowania.
+- Dostępy tworzy się i unieważnia w aplikacji. Domyślnie nie ma żadnego.
+- Adres z sekretem nie może trafiać do logów: gunicorn bez `--access-logfile`, w nginx `access_log off` dla `/mcp/`.
+- Aplikacja przechowuje i podaje dane, a przetwarza je Claude. Nie dodawaj do niej wywołań modeli.
+- Narzędzi ma być niewiele, z opisami, po których wiadomo, kiedy ich użyć. Oznacz te, które tylko czytają, i te, które usuwają. Usuwanie najlepiej do kosza.
+- Błąd ma mówić, co poprawić. Długie wyniki dziel na części, bo claude.ai przyjmuje ok. 150 tys. znaków naraz.
+- Instrukcje serwera (`instructions` w `initialize`) mówią krótko, do czego jest aplikacja i jakie ma zasady.
+
+Po wdrożeniu nowych narzędzi adres i token konektora się nie zmieniają. Trwająca rozmowa może mieć starą listę narzędzi, więc sprawdzaj je w nowej.
 
 ## Zanim powiesz, że gotowe
 
-- Testy przechodzą, a główne ścieżki działają w przeglądarce na szerokim i wąskim ekranie.
-- Przy wdrożeniu: start na pustym `instance/`, ponowny start na istniejącej bazie i logowanie hasłem z logów działają. Bez Dockera na Macu uruchom sam `docker-entrypoint.sh` w tymczasowym katalogu i powiedz, że obrazu nie zbudowano.
+- Testy przechodzą, także testy MCP, a zmienioną funkcję wywołano przez MCP na lokalnej, testowej bazie.
+- Przy zmianach we wdrożeniu działa start na pustym `instance/` i ponowny start na istniejącej bazie. Bez Dockera na Macu uruchom sam `docker-entrypoint.sh` na kopii w tymczasowym katalogu i powiedz, że obrazu nie zbudowano.
 - Powiedz wprost, czego nie sprawdzono.
