@@ -27,7 +27,8 @@ networks:
     external: true
 ```
 
-- **Sieć `reverse_proxy`:** wspólna, lokalna sieć Dockera, w której nginx łączy się z aplikacją po adresie `NAZWA:8000`. Dlatego nazwa kontenera jest stała, a portów się nie wystawia. Sieć już istnieje na serwerze (na nowym: `docker network create reverse_proxy`).
+- **Sieć `reverse_proxy`:** wspólna, lokalna sieć Dockera, w której nginx łączy się z aplikacją po adresie `NAZWA:8000`. Dlatego nazwa kontenera jest stała i inna dla każdej aplikacji. Sieć już istnieje na serwerze (na nowym: `docker network create reverse_proxy`).
+- **Porty:** aplikacja w kontenerze zawsze słucha na `0.0.0.0:8000`. Nie dodawaj `ports:`, bo nginx wchodzi przez sieć, a wystawiony port omijałby HTTPS i mógłby kolidować z innymi aplikacjami. Ten sam port 8000 w wielu aplikacjach nie przeszkadza, bo rozróżnia je nazwa kontenera. Lokalnie na Macu uruchamiaj na `127.0.0.1` z wolnym portem, innym niż 5000 (zajmuje go AirPlay).
 - **GitHub jako kontekst:** obraz buduje się prosto z repozytorium, więc na serwerze wystarczą `docker-compose.yml` i `update.sh`. Repozytorium musi być publiczne.
 - **Dane w podpiętych folderach:** wszystko, co ma przetrwać aktualizację (baza, wgrane pliki, `.env`), leży w folderze obok `docker-compose.yml`, a nie w obrazie. Brakujący folder Docker tworzy sam, jako root, stąd `user: "0:0"`, żeby aplikacja mogła w nim pisać. Podpinaj foldery, nie pojedyncze pliki: w miejscu brakującego pliku Docker utworzyłby folder. Aplikacja ma sama utworzyć w nim bazę i podfoldery przy pierwszym starcie.
 
