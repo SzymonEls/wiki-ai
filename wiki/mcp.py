@@ -18,7 +18,7 @@ from zoneinfo import ZoneInfo
 
 from flask import Blueprint, current_app, jsonify, request
 
-from . import auth, get_store, render
+from . import auth, fetch, get_store, render
 from .api import download_link
 from .store import WikiError, clean_tags, long_pdf, split_path
 
@@ -40,6 +40,8 @@ Czytanie: gdy pytanie może dotyczyć czegoś zapisanego (materiały, własne sk
 najpierw sprawdź wiki: search albo list_folder. Strona README w folderze opisuje jego zasady i przychodzi razem \
 z list_folder - trzymaj się jej. search obejmuje treść stron i plików tekstowych, a z PDF-ów treść \
 tylko tych długich, z numerami stron, bo krótkie wczytuje read_folder; PDF czytasz jako obrazy stron przez read, a cały folder naraz jako tekst przez read_folder.
+
+Pliki z linków (np. załączniki z USOS) zapisuj przez save_from_url, a nie przez przepisywanie zawartości.
 
 Pisanie: zanim utworzysz stronę, sprawdź, czy nie ma już właściwej, i ją uzupełnij. Zmieniaj fragmenty przez \
 edit_page. Zapisuj stan obecny i powody, nie przebieg rozmowy. Do stron odsyłaj przez [[nazwa strony]]. Gdy przejrzysz \
@@ -364,6 +366,26 @@ def save_file(store, access, path, content, encoding="text", description=None, t
     except ValueError:
         raise WikiError("To nie jest poprawny base64.") from None
     folder, name = split_target(path)
+    with store.write():
+        node, outcome = store.save_file(store.ensure_folder(folder, access), name, data, access)
+        node = annotate(store, access, node, description, tags)
+    return saved(store, node, {"created": "Utworzono", "updated": "Nowa wersja", "unchanged": "Bez zmian"}[outcome])
+
+
+@tool(
+    "save_from_url",
+    "Pobiera PDF spod linku i zapisuje oryginał w folderze, np. załącznik z wiadomości USOS. Jeden link na wywołanie. "
+    "Działa tylko dla dozwolonych serwerów. Pod istniejącą nazwą powstaje nowa wersja, a taki sam plik jest pomijany.",
+    schema(["url", "folder"], url=string("Pełny link https:// do PDF-a"), folder=string("Folder docelowy, np. Analiza"),
+           name=string("Nazwa pliku; domyślnie taka jak w linku"),
+           description=string("Jedno zdanie: co to jest; tylko jeśli znasz treść"), tags=TAGS),
+    writes=True, destructive=True,
+)
+def save_from_url(store, access, url, folder, name="", description=None, tags=None):
+    found, data = fetch.pdf_from(url, current_app.config["MAX_CONTENT_LENGTH"])
+    name = name.strip() or found
+    if not name.lower().endswith(".pdf"):
+        name += ".pdf"
     with store.write():
         node, outcome = store.save_file(store.ensure_folder(folder, access), name, data, access)
         node = annotate(store, access, node, description, tags)

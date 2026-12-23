@@ -117,6 +117,7 @@ Zmienne środowiska albo plik `instance/.env` (wzór: `instance/.env.example`).
 | `WIKI_TZ` | `Europe/Warsaw` | strefa czasowa dat pokazywanych Claude |
 | `WIKI_MAX_MB` | `100` | największy plik |
 | `WIKI_LONG_PDF` | `40` | dłuższy PDF (w stronach) nie wczytuje się z całym folderem, tylko jest przeszukiwany |
+| `WIKI_FETCH_HOSTS` | `apps.usos.pwr.edu.pl` | serwery (po przecinku), z których Claude może zapisać PDF przez link |
 | `PORT` | `5055` | port lokalny |
 
 ## Kod
