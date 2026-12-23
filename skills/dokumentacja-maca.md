@@ -1,6 +1,6 @@
 ---
 name: dokumentacja-maca
-description: Zapisuje w wiki (konektor Wiki AI, strona Systemy/macbook) każdą własną modyfikację MacBooka użytkownika. Użyj go zawsze, gdy w rozmowie powstaje, zmienia się lub znika coś customowego w systemie - skrypt lub komenda w ~/.local/bin, alias gita lub powłoki (np. git tidy), przycisk albo Szybka czynność w Finderze, skrót, automatyzacja, LaunchAgent, synchronizacja, wpis w .zshrc, zmiana ustawień systemu lub konfiguracji narzędzia - nawet jeśli użytkownik nie prosi o dokumentację ani nie wspomina o wiki. Użyj go też, gdy pyta, jak działa lub gdzie leży taka rzecz. Nie służy do kodu w repozytoriach projektów, serwera ani materiałów ze studiów.
+description: Prowadzi w wiki (konektor Wiki AI) jedną stronę Systemy/macbook z dokumentacją MacBooka użytkownika - dopisuje do niej nowe modyfikacje i aktualizuje opisy tych, które się zmieniły. Użyj go zawsze, gdy w rozmowie powstaje, zmienia się lub znika coś customowego w systemie - skrypt lub komenda w ~/.local/bin, alias gita lub powłoki (np. git tidy), przycisk albo Szybka czynność w Finderze, skrót, automatyzacja, LaunchAgent, synchronizacja, wpis w .zshrc, zmiana ustawień systemu lub konfiguracji narzędzia - nawet jeśli użytkownik nie prosi o dokumentację ani nie wspomina o wiki. Użyj go też, gdy pyta, jak działa lub gdzie leży taka rzecz. Nie służy do kodu w repozytoriach projektów, serwera ani materiałów ze studiów.
 ---
 
 # Dokumentacja Maca
@@ -8,6 +8,17 @@ description: Zapisuje w wiki (konektor Wiki AI, strona Systemy/macbook) każdą 
 Strona `Systemy/macbook` w wiki ma pozwolić po pół roku odpowiedzieć na pytania: co to jest, gdzie leży, jak to uruchomić i co się zepsuje przy zmianie. Opisuje stan obecny, a nie historię prac.
 
 Jeśli narzędzia wiki są niedostępne, powiedz o tym i podaj gotowy fragment do wklejenia.
+
+## Jedna strona, zawsze aktualna
+
+Wszystko trafia na istniejącą stronę `Systemy/macbook`. Nie twórz osobnej strony ani notatki dla każdej zmiany.
+
+- **Nowa rzecz** (np. nowy skrypt): dopisz jej sekcję, a przy komendzie także wiersz w tabeli.
+- **Zmiana czegoś, co już jest opisane:** popraw istniejący opis tak, żeby zgadzał się ze stanem po zmianie. Nie dopisuj obok drugiej wersji ani notki „zmieniono…”; starsze wersje strony są w historii wiki.
+- **Usunięcie:** usuń sekcję, wiersz w tabeli i wzmianki w innych miejscach, także w TODO.
+- **Zmiana czegoś, czego na stronie brakuje:** opisz to w całości, a nie tylko samą zmianę.
+
+Reszty strony nie ruszaj.
 
 ## Kiedy zapisywać
 
@@ -23,9 +34,9 @@ Przeczytaj stronę przez `read` i odpowiedz na jej podstawie. Jeśli masz dostę
 
 1. **Przeczytaj stronę** w całości przez `read`, żeby nie dopisać drugi raz tego samego i zachować jej układ.
 2. **Ustal fakty u źródła.** Z dostępem do Maca (Claude Code) czytaj sam skrypt, alias i konfigurację, zamiast opisywać z pamięci lub z rozmowy. Bez dostępu (zwykły czat) opieraj się na tym, co podał użytkownik, i zapytaj o brakujące rzeczy. Nie zgaduj; nieznane oznacz `_(uzupełnić: czego brakuje)_`.
-3. **Zmień tylko to, czego dotyczy prośba**, przez `edit_page`. Przy nowej komendzie dodaj wiersz w tabeli i sekcję. Przy usuniętej usuń oba oraz wzmianki w innych miejscach, także w TODO.
+3. **Dopisz, zaktualizuj albo usuń** odpowiedni fragment przez `edit_page`, według zasad wyżej.
 4. **Sprawdź zapis**: ścieżki istnieją, przykłady zgadzają się z opcjami skryptu, tabela zgadza się z sekcjami. Jeśli przejrzałeś na Macu wszystko, co opisuje strona, zaktualizuj datę „Sprawdzono z Makiem”; po zmianie jednej sekcji zostaw ją bez zmian.
-5. **Napisz krótko**, co zmieniłeś i czego nie udało się sprawdzić.
+5. **Napisz krótko**, co dopisałeś, zaktualizowałeś lub usunąłeś na stronie i czego nie udało się sprawdzić.
 
 Nie uruchamiaj skryptów tylko po to, by je opisać, bo mogą coś wysłać lub usunąć. Wystarczy kod, a w razie potrzeby tryb próbny (`test`, `--dry-run`), jeśli z kodu wynika, że niczego nie zmienia.
 
