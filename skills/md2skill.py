@@ -2,7 +2,7 @@
 """
 Pakuje pliki .md ze skillami do .skill (zip z <nazwa>/SKILL.md) w bieżącym folderze.
 
-    skills/md2skill skills/*.md
+    skills/md2skill.py skills/*.md
 """
 import sys
 import zipfile
