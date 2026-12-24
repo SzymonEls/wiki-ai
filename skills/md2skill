@@ -1,6 +1,6 @@
 #!/bin/bash
 # Pakuje pliki .md ze skillami do .skill (zip z <nazwa>/SKILL.md) w bieżącym folderze.
-# Użycie: tools/md2skill skills/*.md
+# Użycie: skills/md2skill skills/*.md
 set -e
 for f in "$@"; do
   n=$(basename "$f" .md); t=$(mktemp -d)
