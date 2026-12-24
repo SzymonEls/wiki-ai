@@ -1,10 +1,13 @@
-#!/bin/bash
-# Pakuje pliki .md ze skillami do .skill (zip z <nazwa>/SKILL.md) w bieżącym folderze.
-# Użycie: skills/md2skill skills/*.md
-set -e
-for f in "$@"; do
-  n=$(basename "$f" .md); t=$(mktemp -d)
-  mkdir "$t/$n"; cp "$f" "$t/$n/SKILL.md"
-  (cd "$t" && zip -qr - "$n") > "$n.skill"
-  rm -r "$t"
-done
+#!/usr/bin/env python3
+"""
+Pakuje pliki .md ze skillami do .skill (zip z <nazwa>/SKILL.md) w bieżącym folderze.
+
+    skills/md2skill skills/*.md
+"""
+import sys
+import zipfile
+from pathlib import Path
+
+for f in map(Path, sys.argv[1:]):
+    with zipfile.ZipFile(f"{f.stem}.skill", "w", zipfile.ZIP_DEFLATED) as z:
+        z.write(f, f"{f.stem}/SKILL.md")
