@@ -14,3 +14,4 @@ instance/*
 .env
 
 .DS_Store
+*.skill
