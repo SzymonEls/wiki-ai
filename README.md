@@ -99,11 +99,7 @@ Strona `README` w folderze trafia do Claude razem z listą plików, więc tam op
 
 ## Wysyłanie plików ze skryptu
 
-```bash
-WIKI_URL=https://… WIKI_TOKEN=… tools/wiki-push Studia/Algebra/Wykłady AlgebraW05.pdf
-```
-
-To samo bez narzędzia: `PUT /api/files/<ścieżka>` z nagłówkiem `Authorization: Bearer <token>`
+`PUT /api/files/<ścieżka>` z nagłówkiem `Authorization: Bearer <token>`
 i plikiem jako treścią żądania. Polskie znaki w ścieżce trzeba zakodować procentowo.
 
 ## Ustawienia

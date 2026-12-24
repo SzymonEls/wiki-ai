@@ -9,5 +9,4 @@
 instance/
 frontend/
 tests/
-tools/
 .DS_Store
