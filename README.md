@@ -1,10 +1,14 @@
 # Wiki
 
-Zewnętrzna pamięć dla Claude: foldery, a w nich strony Markdown i pliki dowolnego typu, z historią
-zmian i wyszukiwarką. Ty korzystasz przez przeglądarkę, Claude przez MCP. Wiki tylko przechowuje
-i podaje; treść interpretuje Claude.
+External memory for Claude: folders containing Markdown pages and files of any type, with change
+history and search. You use it through the browser, Claude through MCP. The wiki only stores and
+serves content; interpreting it is up to Claude.
 
-## Lokalnie
+![A wiki page with the folder tree, formulas, a table and code](docs/screenshot.png)
+
+The interface is in Polish.
+
+## Running locally
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt pytest
@@ -13,30 +17,30 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt pytest
 .venv/bin/pytest
 ```
 
-## Na serwerze (Docker)
+## On a server (Docker)
 
-Tak samo jak Productivity App i stacja diagnostyczna: jeden kontener (gunicorn na porcie 8000) za
-nginx, dane w katalogu montowanym jako wolumen. Obraz buduje się prosto z GitHuba, więc na serwerze
-nie ma klonu repozytorium. Katalog instancji zawiera tylko `docker-compose.yml`, `update.sh`
-i `instance/`, które powstaje samo.
+Same setup as Productivity App and the diagnostic station: a single container (gunicorn on port 8000)
+behind nginx, with data in a directory mounted as a volume. The image is built straight from GitHub, so
+there is no clone of the repository on the server. The instance directory contains only
+`docker-compose.yml`, `update.sh` and `instance/`, which is created automatically.
 
 ```bash
-docker network create reverse_proxy          # raz na serwer, jeśli jeszcze nie istnieje
+docker network create reverse_proxy          # once per server, if it doesn't exist yet
 mkdir -p /srv/projects/wiki-ai && cd /srv/projects/wiki-ai
 curl -fsSLO https://raw.githubusercontent.com/SzymonEls/wiki-ai/main/docker-compose.yml
 curl -fsSLO https://raw.githubusercontent.com/SzymonEls/wiki-ai/main/update.sh
 chmod +x update.sh
 ./update.sh
-docker logs wiki-ai                           # przy pierwszym starcie: wylosowane hasło
-docker exec -it wiki-ai python manage.py password   # własne hasło
+docker logs wiki-ai                           # on first start: the generated password
+docker exec -it wiki-ai python manage.py password   # set your own password
 ```
 
-Kontener nie wystawia portu. Nginx w sieci `reverse_proxy` łączy się z nim po nazwie:
+The container does not publish a port. Nginx, on the `reverse_proxy` network, reaches it by name:
 
 ```nginx
 server {
     server_name wiki.example.com;
-    client_max_body_size 100m;               # największy plik, jak WIKI_MAX_MB
+    client_max_body_size 100m;               # largest file, same as WIKI_MAX_MB
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
@@ -44,24 +48,24 @@ server {
     location / {
         proxy_pass http://wiki-ai:8000;
     }
-    # Adres konektora claude.ai zawiera sekret, więc nie powinien trafiać do logów.
+    # The claude.ai connector URL contains a secret, so it should not end up in the logs.
     location /mcp/ {
         access_log off;
         proxy_pass http://wiki-ai:8000;
     }
-    # listen 443 ssl; … certyfikat (np. certbot)
+    # listen 443 ssl; … certificate (e.g. certbot)
 }
 ```
 
-Wiki wymaga HTTPS: po zwykłym http logowanie się nie uda.
+The wiki requires HTTPS: logging in over plain http will not work.
 
-### Aktualizacje (`update.sh` + container-updater)
+### Updates (`update.sh` + container-updater)
 
-`update.sh` buduje obraz od zera z najnowszego commita na GitHubie i dopiero potem podmienia
-kontener, więc przy nieudanym budowaniu zostaje działająca stara wersja. Dane w `./instance` zostają.
+`update.sh` builds the image from scratch from the latest commit on GitHub and only then replaces the
+container, so if the build fails, the old version keeps running. Data in `./instance` is preserved.
 
-Ręcznie: `./update.sh`. Automatycznie: [container-updater](https://github.com/SzymonEls/container-updater)
-uruchamia go po każdym nowym commicie – wystarczy dopisać projekt do `config/updater.yaml`:
+Manually: `./update.sh`. Automatically: [container-updater](https://github.com/SzymonEls/container-updater)
+runs it after every new commit – just add the project to `config/updater.yaml`:
 
 ```yaml
 projects:
@@ -70,55 +74,58 @@ projects:
     path: /srv/projects/wiki-ai
 ```
 
-### Kopia zapasowa
+### Backups
 
-Całość danych jest w `./instance`. Spójną kopię działającej wiki robi `backup`, a `export` zapisuje
-drzewo jako zwykłe foldery:
+All data lives in `./instance`. `backup` makes a consistent copy of a running wiki, and `export` writes
+the tree out as ordinary folders:
 
 ```bash
 docker exec wiki-ai python manage.py backup /app/instance/backup
 docker exec wiki-ai python manage.py export /app/instance/export
 ```
 
-## Podłączenie Claude
+## Connecting Claude
 
-W zakładce **Dostęp** utwórz osobny dostęp dla każdego klienta. Wybierasz folder, który widzi, i czy
-może pisać. Po utworzeniu dostajesz adres dla claude.ai i gotowe polecenie dla Claude Code.
+In the **Dostęp** (Access) tab, create a separate access for each client. You choose which folder it can
+see and whether it can write. Once created, you get a URL for claude.ai and a ready-made command for
+Claude Code.
 
-- **Claude Code:** wklej polecenie, a do `~/.claude/CLAUDE.md` dopisz np.:
+- **Claude Code:** paste the command, and add something like this to `~/.claude/CLAUDE.md`:
 
-  > Moja wiki (MCP `wiki`) opisuje mój Mac, serwer i własne skrypty. Zanim zaczniesz szukać, jak coś
-  > jest skonfigurowane, sprawdź ją. Gdy dodasz lub zmienisz skrypt, usługę albo konfigurację,
-  > zaktualizuj odpowiednią stronę.
+  > My wiki (MCP `wiki`) describes my Mac, my server and my own scripts. Before you start looking into
+  > how something is configured, check it. When you add or change a script, service or configuration,
+  > update the relevant page.
 
-- **Projekt na claude.ai:** dodaj własny konektor z tym adresem, a w instrukcji projektu napisz np.:
+- **A claude.ai project:** add a custom connector with that URL, and put something like this in the
+  project instructions:
 
-  > Materiały są w wiki w folderze Algebra. Na początku rozmowy wczytaj go w całości przez read_folder.
+  > The materials are in the wiki, in the Algebra folder. At the start of the conversation, load all of
+  > it with read_folder.
 
-Strona `README` w folderze trafia do Claude razem z listą plików, więc tam opisuj lokalne zasady.
+A folder's `README` page is sent to Claude together with the file list, so describe local rules there.
 
-## Wysyłanie plików ze skryptu
+## Uploading files from a script
 
-`PUT /api/files/<ścieżka>` z nagłówkiem `Authorization: Bearer <token>`
-i plikiem jako treścią żądania. Polskie znaki w ścieżce trzeba zakodować procentowo.
+`PUT /api/files/<path>` with the header `Authorization: Bearer <token>` and the file as the request body.
+Non-ASCII characters in the path (such as Polish letters) must be percent-encoded.
 
-## Ustawienia
+## Settings
 
-Zmienne środowiska albo plik `instance/.env` (wzór: `instance/.env.example`).
+Environment variables or an `instance/.env` file (template: `instance/.env.example`).
 
-| Zmienna | Domyślnie | Znaczenie |
+| Variable | Default | Meaning |
 |---|---|---|
-| `WIKI_DATA` | `instance/` | katalog bazy i plików |
-| `WIKI_PRODUCTION` | wyłączone | `1` za reverse proxy z HTTPS (obraz Dockera włącza to sam) |
-| `WIKI_TZ` | `Europe/Warsaw` | strefa czasowa dat pokazywanych Claude |
-| `WIKI_MAX_MB` | `100` | największy plik |
-| `WIKI_LONG_PDF` | `40` | dłuższy PDF (w stronach) nie wczytuje się z całym folderem, tylko jest przeszukiwany |
-| `WIKI_FETCH_HOSTS` | `apps.usos.pwr.edu.pl` | serwery (po przecinku), z których Claude może zapisać PDF przez link |
-| `PORT` | `5055` | port lokalny |
+| `WIKI_DATA` | `instance/` | directory for the database and files |
+| `WIKI_PRODUCTION` | off | `1` when behind a reverse proxy with HTTPS (the Docker image sets this itself) |
+| `WIKI_TZ` | `Europe/Warsaw` | time zone of the dates shown to Claude |
+| `WIKI_MAX_MB` | `100` | largest file |
+| `WIKI_LONG_PDF` | `40` | a PDF longer than this (in pages) is not loaded with the whole folder, only searched |
+| `WIKI_FETCH_HOSTS` | `apps.usos.pwr.edu.pl` | servers (comma-separated) from which Claude can save a PDF by link |
+| `PORT` | `5055` | local port |
 
-## Kod
+## Code
 
-- `wiki/store.py` – drzewo, wersje, kosz, wyszukiwanie; tylko tu jest SQL treści
-- `wiki/mcp.py` – narzędzia Claude, `wiki/api.py` – API strony i skryptów, `wiki/auth.py` – hasło i tokeny
-- `wiki/static/js/` – interfejs w modułach JS, bez budowania
-- `frontend/` – źródło `wiki/static/vendor/`; po zmianie bibliotek: `npm install && npm run build`
+- `wiki/store.py` – tree, versions, trash, search; the only place with content SQL
+- `wiki/mcp.py` – Claude's tools, `wiki/api.py` – API for the site and scripts, `wiki/auth.py` – password and tokens
+- `wiki/static/js/` – the interface as JS modules, no build step
+- `frontend/` – source of `wiki/static/vendor/`; after changing libraries: `npm install && npm run build`
