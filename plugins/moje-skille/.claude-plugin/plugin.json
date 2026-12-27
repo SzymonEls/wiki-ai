@@ -1,5 +1,6 @@
 {
   "name": "moje-skille",
+  "version": "1.0.1",
   "description": "Skille do wiki, matterów, aplikacji webowych i dokumentacji Maca",
   "author": { "name": "Szymon Elsner" }
 }
