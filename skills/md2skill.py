@@ -1,13 +1,24 @@
 #!/usr/bin/env python3
 """
-Pakuje pliki .md ze skillami do .skill (zip z <nazwa>/SKILL.md) w bieżącym folderze.
+Pakuje foldery skilli do .skill (zip z <nazwa>/SKILL.md i resztą plików) w bieżącym folderze.
 
-    skills/md2skill.py skills/*.md
+    skills/md2skill.py                                       # wszystkie
+    skills/md2skill.py plugins/moje-skille/skills/sesja-matter  # wybrane
 """
 import sys
 import zipfile
 from pathlib import Path
 
-for f in map(Path, sys.argv[1:]):
-    with zipfile.ZipFile(f"{f.stem}.skill", "w", zipfile.ZIP_DEFLATED) as z:
-        z.write(f, f"{f.stem}/SKILL.md")
+REPO = Path(__file__).resolve().parent.parent
+folders = [Path(a).resolve() for a in sys.argv[1:]] or sorted(
+    p.parent for p in REPO.glob("plugins/*/skills/*/SKILL.md")
+)
+
+for d in folders:
+    if not (d / "SKILL.md").is_file():
+        sys.exit(f"Brak SKILL.md w {d}")
+    with zipfile.ZipFile(f"{d.name}.skill", "w", zipfile.ZIP_DEFLATED) as z:
+        for f in sorted(d.rglob("*")):
+            if f.is_file() and f.name != ".DS_Store" and "__pycache__" not in f.parts:
+                z.write(f, Path(d.name) / f.relative_to(d))
+    print(f"{d.name}.skill")

@@ -1,0 +1,11 @@
+{
+  "name": "wiki-ai",
+  "owner": { "name": "Szymon Elsner" },
+  "plugins": [
+    {
+      "name": "moje-skille",
+      "source": "./plugins/moje-skille",
+      "description": "Skille do wiki, matterów, aplikacji webowych i dokumentacji Maca"
+    }
+  ]
+}
