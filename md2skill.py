@@ -2,14 +2,14 @@
 """
 Pakuje foldery skilli do .skill (zip z <nazwa>/SKILL.md i resztą plików) w bieżącym folderze.
 
-    skills/md2skill.py                                       # wszystkie
-    skills/md2skill.py plugins/moje-skille/skills/sesja-matter  # wybrane
+    ./md2skill.py                                          # wszystkie
+    ./md2skill.py plugins/moje-skille/skills/sesja-matter  # wybrane
 """
 import sys
 import zipfile
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parent.parent
+REPO = Path(__file__).resolve().parent
 folders = [Path(a).resolve() for a in sys.argv[1:]] or sorted(
     p.parent for p in REPO.glob("plugins/*/skills/*/SKILL.md")
 )
